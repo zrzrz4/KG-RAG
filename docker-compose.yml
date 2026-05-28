@@ -1,0 +1,55 @@
+version: "3.9"
+
+services:
+  # ── Neo4j (Knowledge Graph) ───────────────────────────────
+  neo4j:
+    image: neo4j:5-community
+    container_name: rag-neo4j
+    ports:
+      - "7474:7474"   # Browser
+      - "7687:7687"   # Bolt
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-password}
+      NEO4J_PLUGINS: '["apoc"]'
+      NEO4J_dbms_memory_heap_max__size: "1G"
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "${NEO4J_PASSWORD:-password}", "RETURN 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── RAG API ───────────────────────────────────────────────
+  rag-api:
+    build: .
+    container_name: rag-api
+    ports:
+      - "8000:8000"
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-password}
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config
+    depends_on:
+      neo4j:
+        condition: service_healthy
+    command: uvicorn src.api:app --host 0.0.0.0 --port 8000
+
+  # ── Streamlit UI ──────────────────────────────────────────
+  rag-ui:
+    build: .
+    container_name: rag-ui
+    ports:
+      - "8501:8501"
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      - rag-api
+    command: streamlit run src/ui.py --server.port 8501 --server.address 0.0.0.0
+
+volumes:
+  neo4j_data:

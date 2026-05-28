@@ -1,0 +1,119 @@
+# ============================================================
+# Advanced RAG Configuration
+# ============================================================
+
+# --- LLM Settings ---
+llm:
+  provider: "openai"            # openai | ollama | vllm
+  model: "mimo-v2.5-pro"
+  base_url: "https://token-plan-cn.xiaomimimo.com/v1"
+  api_key_env: "OPENAI_API_KEY"   # read from env var
+  temperature: 0.1
+  max_tokens: 4096
+  timeout: 60
+
+# --- Embedding Settings ---
+embedding:
+  provider: "sentence-transformers"   # sentence-transformers | openai | bge_m3
+  model_name: "BAAI/bge-small-zh-v1.5"   # 轻量中文模型，512维，CPU 友好
+  dimension: 512
+  batch_size: 32
+  device: "cpu"                 # cuda | cpu | mps
+  normalize: true
+
+# --- Vector Store Settings ---
+vector_store:
+  provider: "faiss"             # faiss | chroma
+  faiss:
+    index_type: "Flat"          # Flat | IVF_Flat | IVF_PQ | HNSW (小数据用 Flat)
+    nlist: 256                  # IVF clusters
+    nprobe: 32                  # search clusters
+    m_pq: 64                   # PQ sub-quantizers
+    use_gpu: false
+    ef_search: 64               # HNSW search width
+    ef_construction: 200        # HNSW build width
+  chroma:
+    collection_name: "rag_docs"
+    persist_dir: "./data/chroma"
+  similarity_top_k: 10
+
+# --- Hybrid Search Settings ---
+hybrid_search:
+  enabled: true
+  bm25_weight: 0.3
+  dense_weight: 0.7
+  bm25_k1: 1.5
+  bm25_b: 0.75
+  rerank_top_k: 5
+
+# --- Reranker Settings ---
+reranker:
+  enabled: false                # CPU 上 Cross-Encoder 较慢，先关闭
+  provider: "cross-encoder"     # cross-encoder | bge_reranker | cohere
+  model_name: "BAAI/bge-reranker-v2-m3"
+  top_k: 5
+  batch_size: 16
+
+# --- Knowledge Graph Settings ---
+knowledge_graph:
+  enabled: true
+  provider: "networkx"          # neo4j | networkx (Aura 连接不稳定，先用 networkx)
+  neo4j:
+    uri: "neo4j+s://1a8906d9.databases.neo4j.io"
+    username: "1a8906d9"
+    password_env: "NEO4J_PASSWORD"
+    database: "1a8906d9"
+  networkx:
+    graph_path: "./data/knowledge_graph.gml"
+  entity_extraction:
+    model: "mimo-v2.5-pro"
+    max_entities: 50
+    relation_types:
+      - "IS_A"
+      - "PART_OF"
+      - "RELATED_TO"
+      - "CAUSES"
+      - "USED_FOR"
+
+# --- Document Processing Settings ---
+document_processing:
+  chunk_size: 512
+  chunk_overlap: 64
+  splitter: "recursive"         # recursive | semantic | sliding_window
+  semantic_breakpoint: 85       # percentile for semantic split
+  min_chunk_size: 100
+  max_chunk_size: 1500
+  metadata_extraction: true
+
+# --- Web Scraping Settings ---
+scraper:
+  max_pages: 50
+  concurrency: 5
+  timeout: 30
+  user_agent: "AdvancedRAG/1.0 (Research Bot)"
+  respect_robots: true
+  content_filter:
+    min_length: 200
+    remove_boilerplate: true
+    extract_main_content: true
+
+# --- Pipeline Settings ---
+pipeline:
+  cache_dir: "./data/cache"
+  index_dir: "./data/indexes"
+  log_level: "INFO"
+  max_concurrent_queries: 10
+  query_cache_ttl: 3600         # seconds
+
+# --- API Settings ---
+api:
+  host: "0.0.0.0"
+  port: 8000
+  cors_origins: ["*"]
+  rate_limit: "60/minute"
+
+# --- UI Settings ---
+ui:
+  port: 8501
+  theme: "dark"
+  max_history: 50
